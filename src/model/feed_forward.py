@@ -11,12 +11,12 @@ class FeedForwardNetwork(nn.Module):
         super().__init__()
 
         self.net = nn.Sequential(
-            linear1 = nn.Linear(d_model, d_ff),
-            gelu = nn.GELU(),
-            linear2 = nn.Linear(d_ff, d_model),
-            dropout = nn.Dropout(p=dropout)
+            nn.Linear(d_model, d_ff),
+            nn.GELU(),
+            nn.Linear(d_ff, d_model),
+            nn.Dropout(p=dropout)
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        
+
         return self.net(x)
