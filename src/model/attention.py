@@ -19,7 +19,7 @@ class CausalSelfAttentionHead(nn.Module):
         self.v_proj = nn.Linear(d_model, head_size, bias=False)
 
         self.register_buffer(
-            "casual_mask",
+            "causal_mask",
             torch.triu(
                 torch.ones(context_length,
                            context_length,
@@ -33,7 +33,7 @@ class CausalSelfAttentionHead(nn.Module):
 
         self.dropout = nn.Dropout(p=dropout)
 
-    def forward(self, x: torch.Tensor):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
 
         _, T, _ = x.shape
 
@@ -41,9 +41,9 @@ class CausalSelfAttentionHead(nn.Module):
         k = self.k_proj(x)
         v = self.v_proj(x)
 
-        attention_scores = q @ torch.transpose(k, 1, 2) / self.head_size**0.5
+        attention_scores = q @ k.transpose(-2, -1) / self.head_size**0.5
 
-        attention_scores = attention_scores.masked_fill(self.casual_mask[:T, :T], -torch.inf)
+        attention_scores = attention_scores.masked_fill(self.causal_mask[:T, :T], -torch.inf)
 
         attention_weights = self.softmax(attention_scores)
 
@@ -52,5 +52,42 @@ class CausalSelfAttentionHead(nn.Module):
         return attention_weights @ v
 
         
+class MultiHeadAttention(nn.Module):
+    def __init__(self,
+                 num_heads: int,
+                 d_model: int,
+                 context_length: int,
+                 dropout: float = 0.1
+                 ):
+
+        super().__init__()
+
+        if d_model % num_heads != 0:
+            raise ValueError("d_model must be divisible by num_heads")
+        
+        self.head_size = d_model // num_heads
+
+        self.heads = nn.ModuleList([CausalSelfAttentionHead(
+            d_model,
+            self.head_size,
+            context_length,
+            dropout
+        ) for _ in range(num_heads)])
+
+        self.out_proj = nn.Linear(d_model, d_model)
+
+        self.dropout = nn.Dropout(p=dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+
+        head_outputs = [head(x) for head in self.heads]
+
+        out = torch.cat(head_outputs, dim=-1)
+
+        out = self.out_proj(out)
+        out = self.dropout(out)
+
+        return out
+
 
 
