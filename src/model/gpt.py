@@ -32,8 +32,9 @@ class GPT(nn.Module):
         ])
 
         self.final_norm = nn.LayerNorm(d_model)
-
         self.lm_head = nn.Linear(d_model, vocab_size)
+
+        self.apply(self._init_weights)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
 
@@ -42,4 +43,24 @@ class GPT(nn.Module):
         logits = self.lm_head(self.final_norm(x))
 
         return logits
+
+    def _init_weights(self, module: nn.Module) -> None:
+
+        std = 0.02
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0, std=std)
+
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0, std=std)
+
+        elif isinstance(module, nn.LayerNorm):
+            nn.init.ones_(module.weight)
+            nn.init.zeros_(module.bias)
+        
+
+
+
 
